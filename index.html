@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Итоговое тестирование</title>
+<style>
+:root{--bg:#0b1630;--card:#13244a;--tx:#f3ecd8;--mut:#a9b4cf;--ac:#d4a02a;--ac2:#1c3263;--bd:#2c4580;--bad:#ff9d8c;--badbg:#3b1f2c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--bd);border-top:3px solid var(--ac);border-radius:12px;padding:20px;margin-bottom:16px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;color:var(--ac);margin:0 0 8px}h1{font-size:26px}h2{font-size:19px}
+.mut{color:var(--mut);font-size:14px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:9px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:140px;font:13px monospace}
+input{accent-color:var(--ac)}
+button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#0b1630;cursor:pointer;font-weight:700;margin:2px 0}
+button.sec{background:transparent;color:var(--ac)}button.del{background:transparent;color:var(--bad);border-color:var(--bad)}button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.q{padding:14px 0;border-top:1px solid var(--bd)}.q:first-child{border-top:0}.q p{margin:0 0 8px;font-weight:600}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;margin:6px 0;cursor:pointer}
+.opt:has(input:checked){background:var(--ac2);border-color:var(--ac)}.opt input{margin-top:5px}
+.bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--ac);border-radius:12px;padding:10px 16px;margin-bottom:16px}
+.timer{font-weight:700;font-variant-numeric:tabular-nums;font-size:20px;color:var(--ac)}
+.warn{background:var(--badbg);color:var(--bad);border:1px solid var(--bad);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover{background:var(--ac2)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:var(--ac2);color:var(--ac)}.tag.bad{background:var(--badbg);color:var(--bad)}
+.ev{font-size:13px;color:var(--mut);margin:2px 0;white-space:normal}
+.sub,.gbox{border:1px solid var(--bd);border-radius:10px;padding:12px;margin:10px 0}
+.g2{display:grid;grid-template-columns:1fr 120px;gap:10px}
+.chk{display:inline-flex;gap:4px;margin-right:10px;font-size:13px}
+.nosel{user-select:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="tabs" id="nav"></div><div id="app"><div class="card">Загрузка…</div></div></div>
+<script>
+// Вставьте сюда ссылку веб-приложения Google Apps Script (см. инструкцию)
+const API="ВСТАВЬТЕ_ССЫЛКУ_СКРИПТА";
+
+const $=s=>document.querySelector(s),app=$("#app");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+async function api(d){try{const r=await fetch(API,{method:"POST",body:JSON.stringify(d)});return await r.json()}catch(e){return{ok:false,err:"Нет связи с сервером. Проверьте интернет и ссылку скрипта."}}}
+let ST={},T=null,tok=sessionStorage.getItem("t"),me=JSON.parse(sessionStorage.getItem("me")||"null"),tab="res",poll=null,CF=null,SF=[],rows=[],pen=25,open=null,away=null,sv=null;
+
+// ===== старт =====
+(function(){ if(tok&&me){nav();draw()} else landing() })();
+
+// ===== ученик =====
+async function landing(){
+  clearInterval(poll);$("#nav").innerHTML="";
+  const g=await api({a:"groups"});
+  app.innerHTML=`<div class="card"><h1>Итоговое тестирование</h1><p class="mut">Введите имя и группу, чтобы увидеть свои предметы.</p>
+  <label>Имя и фамилия</label><input type="text" id="nm" autocomplete="off"><label>Группа</label><input type="text" id="gr" list="gl" autocomplete="off">
+  <datalist id="gl">${(g.groups||[]).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  <p><button id="nx">Продолжить</button></p>${g.ok?"":`<p class="warn">${esc(g.err)}</p>`}</div>
+  <p><button class="sec" id="st">Вход для сотрудников</button></p>`;
+  $("#st").onclick=login;
+  $("#nx").onclick=async()=>{
+    const name=$("#nm").value.trim(),group=$("#gr").value.trim();
+    if(name.length<3||!group)return alert("Введите имя, фамилию и группу.");
+    $("#nx").disabled=true;
+    const r=await api({a:"subjects",name,group});
+    if(!r.ok){alert(r.err);$("#nx").disabled=false;return}
+    ST={name,group:r.group,list:r.list,max:r.maxExits,pen:r.penalty};home();
+  };
+}
+function home(){
+  let h=`<div class="card"><h1>${esc(ST.name)}</h1><div class="mut">Группа: ${esc(ST.group)}</div></div>`;
+  if(!ST.list.length)h+=`<div class="card">Для вашей группы пока нет предметов. Обратитесь к куратору.</div>`;
+  ST.list.forEach(s=>{h+=`<div class="card"><h2>${esc(s.name)}</h2><div class="mut">${s.count} вопросов, ${s.minutes} мин</div>`+
+    (s.state==="new"?`<p><button data-s="${esc(s.id)}">Начать</button></p>`:s.state==="broken"?`<p class="warn">Тест был прерван. Обратитесь к куратору.</p>`:`<p><span class="tag">Сдан, ответы отправлены</span></p>`)+`</div>`});
+  app.innerHTML=h+`<p><button class="sec" id="bk">Выйти</button></p>`;
+  $("#bk").onclick=landing;
+  app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>intro(b.dataset.s));
+}
+function intro(sid){
+  const s=ST.list.find(x=>x.id===sid);
+  app.innerHTML=`<div class="card"><h1>${esc(s.name)}</h1><h2>Правила</h2><ul><li>Тест откроется на весь экран. Не сворачивайте окно и не переключайте вкладки.</li><li>Каждый выход записывается и виден куратору.</li><li>За выход из окна оценка снижается на ${ST.pen}%.</li><li>После ${ST.max} выходов тест завершится автоматически.</li><li>Копирование и вставка отключены. Прервать тест и продолжить позже нельзя.</li></ul><p><button id="go">Начать тест</button> <button class="sec" id="bk">Назад</button></p></div>`;
+  $("#bk").onclick=home;$("#go").onclick=()=>begin(sid);
+}
+async function begin(sid){
+  $("#go").disabled=true;
+  const r=await api({a:"start",name:ST.name,group:ST.group,sid});
+  if(!r.ok){alert(r.err);home();return}
+  const sn=ST.list.find(x=>x.id===sid).name;
+  T={aid:r.aid,sid,mins:r.minutes,max:r.maxExits,pen:r.penalty,start:Date.now(),ans:{},ev:[],exits:0,aw:0,on:true,tm:null};
+  try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch(e){}
+  log("Начал тест");
+  let h=`<div class="nosel"><div class="bar"><div><b>${esc(sn)}</b><div class="mut" id="pg"></div></div><div class="timer" id="tm"></div></div><div id="wn" class="warn" hidden></div><div class="card">`;
+  r.qs.forEach((q,n)=>{h+=`<div class="q" data-q="${q.i}"><p>${n+1}. ${esc(q.q)}</p>`+shuf(q.o.map((_,k)=>k)).map(k=>`<label class="opt"><input type="radio" name="q${q.i}" value="${k}"><span>${esc(q.o[k])}</span></label>`).join("")+`</div>`});
+  app.innerHTML=h+`</div><button id="fn">Завершить тест</button></div>`;
+  T.total=r.qs.length;
+  app.querySelectorAll(".q").forEach(d=>d.onchange=e=>{T.ans[d.dataset.q]=+e.target.value;prog();push()});
+  $("#fn").onclick=()=>{if(confirm("Завершить тест и отправить ответы?"))finish("manual")};
+  prog();tick();T.tm=setInterval(tick,1000);push(true);
+}
+const log=m=>T.ev.push({t:Date.now(),msg:m});
+const prog=()=>$("#pg").textContent="Отвечено: "+Object.keys(T.ans).length+" из "+T.total;
+function tick(){const l=Math.max(0,T.mins*60-Math.floor((Date.now()-T.start)/1000));$("#tm").textContent=fmt(l);if(!l)finish("time")}
+const body=()=>({a:"progress",aid:T.aid,exits:T.exits,awaySec:T.aw,ev:T.ev.slice(-150),answers:T.ans});
+function push(now){clearTimeout(sv);now?api(body()):(sv=setTimeout(()=>api(body()),2000))}
+function leave(w){if(!T||!T.on||away)return;away=Date.now();T.exits++;log(w);if(T.exits>=T.max)finish("exits");else push(true)}
+function back(){if(!T||!T.on||!away)return;const s=Math.round((Date.now()-away)/1000);away=null;T.aw+=s;T.ev[T.ev.length-1].msg+=" (отсутствовал "+s+" с)";
+  const w=$("#wn");w.hidden=false;w.textContent="Выход из окна зафиксирован: "+T.exits+" из "+T.max+". Оценка снижена на "+T.pen+"%.";push(true)}
+document.addEventListener("visibilitychange",()=>document.hidden?leave("Скрыл вкладку или свернул окно"):back());
+window.addEventListener("blur",()=>leave("Окно потеряло фокус"));
+window.addEventListener("focus",()=>{if(!document.hidden)back()});
+document.addEventListener("fullscreenchange",()=>{if(T&&T.on&&!document.fullscreenElement){log("Вышел из полноэкранного режима");push()}});
+["copy","cut","paste","contextmenu","dragstart"].forEach(v=>document.addEventListener(v,e=>{if(T&&T.on){e.preventDefault();log("Попытка: "+v);push()}}));
+document.addEventListener("keydown",e=>{if(!T||!T.on)return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(e.key==="PrintScreen"||e.key==="F12"||(c&&k.length===1&&"cvxapsuf".includes(k))||(c&&e.shiftKey&&"ijc".includes(k))){e.preventDefault();log("Горячая клавиша: "+(c?"Ctrl+":"")+e.key);push()}});
+window.addEventListener("beforeunload",e=>{if(T&&T.on){e.preventDefault();e.returnValue=""}});
+window.addEventListener("pagehide",()=>{if(T&&T.on&&navigator.sendBeacon)navigator.sendBeacon(API,JSON.stringify(body()))});
+async function finish(why){
+  if(!T||!T.on)return;T.on=false;clearInterval(T.tm);clearTimeout(sv);
+  if(away){T.aw+=Math.round((Date.now()-away)/1000);away=null}
+  log({manual:"Завершил тест сам",exits:"Автозавершение: превышен лимит выходов",time:"Автозавершение: время вышло"}[why]);
+  try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+  const status=why==="exits"?"auto_exits":why==="time"?"auto_time":"finished";
+  app.innerHTML=`<div class="card">Отправляем ответы…</div>`;
+  let r={ok:false};for(let i=0;i<3&&!r.ok;i++){r=await api({...body(),a:"submit",status});if(!r.ok)await new Promise(z=>setTimeout(z,1500))}
+  app.innerHTML=`<div class="card"><h1>Тест завершён</h1><p>${r.ok?(why==="exits"?"Тест завершён автоматически: превышен лимит выходов. ":why==="time"?"Время вышло. ":"")+"Ваши ответы отправлены куратору.":"Не удалось отправить ответы. Не закрывайте страницу и сообщите куратору."}</p><p><button id="bk">Вернуться к предметам</button></p></div>`;
+  const r2=await api({a:"subjects",name:ST.name,group:ST.group});if(r2.ok)ST.list=r2.list;
+  $("#bk").onclick=home;
+}
+
+// ===== вход сотрудников =====
+function login(){
+  app.innerHTML=`<div class="card"><h1>Вход для сотрудников</h1><p class="mut">Введите почту, на которую вам выдан доступ. Мы отправим на неё код подтверждения.</p><label>Почта</label><input type="text" id="em" autocomplete="email"><p><button id="sc">Получить код</button> <button class="sec" id="bk">Назад</button></p></div>`;
+  $("#bk").onclick=landing;
+  $("#sc").onclick=async()=>{
+    const email=$("#em").value.trim().toLowerCase();if(!email)return;
+    $("#sc").disabled=true;const r=await api({a:"code",email});
+    if(!r.ok){alert(r.err);$("#sc").disabled=false;return}
+    app.innerHTML=`<div class="card"><h1>Код из письма</h1><p class="mut">Мы отправили код на ${esc(email)}. Проверьте также папку «Спам».</p><label>Код</label><input type="text" id="cd" inputmode="numeric" autocomplete="one-time-code"><p><button id="vf">Войти</button></p></div>`;
+    $("#vf").onclick=async()=>{
+      const v=await api({a:"verify",email,code:$("#cd").value});
+      if(!v.ok)return alert(v.err);
+      tok=v.token;me={role:v.role,email:v.email};sessionStorage.setItem("t",tok);sessionStorage.setItem("me",JSON.stringify(me));tab="res";nav();draw();
+    };
+  };
+}
+function logout(){sessionStorage.clear();tok=null;me=null;landing()}
+
+// ===== панель сотрудника =====
+function nav(){
+  const t=[["res","Результаты"]];if(me.role==="admin")t.push(["cfg","Предметы и группы"],["stf","Сотрудники"]);
+  $("#nav").innerHTML=t.map(x=>`<button class="${tab===x[0]?"":"sec"}" data-t="${x[0]}">${x[1]}</button>`).join("")+`<button class="sec" id="out">Выйти</button>`;
+  $("#out").onclick=logout;
+}
+$("#nav").addEventListener("click",e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){tab=t;nav();draw()}});
+function draw(){clearInterval(poll);if(tab==="res"){loadRes();poll=setInterval(loadRes,30000)}else cfgLoad()}
+async function loadRes(){
+  const r=await api({a:"results",t:tok});
+  if(r.err==="auth"){alert("Сессия истекла. Войдите снова.");return logout()}
+  if(!r.ok){app.innerHTML=`<div class="card warn">${esc(r.err)}</div>`;return}
+  rows=r.rows;pen=r.penalty;resView();
+}
+const ST_={in_progress:"Идёт / прервано",finished:"Завершён",auto_exits:"Авто: выходы",auto_time:"Авто: время"};
+function resView(){
+  let h=`<div class="card"><h1>Результаты</h1><p class="mut">Баллы по 100-балльной системе: итоговый (с учётом штрафа ${pen}% за выходы) и в скобках до штрафа. Таблица обновляется сама. Нажмите на строку, чтобы увидеть журнал действий.</p><p><button class="sec" id="csv">Скачать CSV</button> <button class="sec" id="rf">Обновить</button></p><div class="tw"><table><thead><tr><th>Ученик</th><th>Группа</th><th>Предмет</th><th>Балл</th><th>Выходы</th><th>Вне окна, с</th><th>Статус</th></tr></thead><tbody>`;
+  rows.forEach(x=>{const bad=(x.exits||0)>0,done=x.status!=="in_progress";
+    h+=`<tr class="row" data-k="${esc(x.aid)}"><td>${esc(x.name)}</td><td>${esc(x.group)}</td><td>${esc(x.subject)}</td><td>${done?`<b>${x.fin}</b> (${x.raw})`:"—"}</td><td><span class="tag${bad?" bad":""}">${x.exits||0}</span></td><td>${x.awaySec||0}</td><td><span class="tag">${esc(ST_[x.status]||x.status)}</span></td></tr>`;
+    if(open===x.aid)h+=`<tr><td colspan="7" style="white-space:normal">${(x.ev||[]).map(e=>`<div class="ev">${new Date(e.t).toLocaleTimeString("ru-RU")} — ${esc(e.msg)}</div>`).join("")||"Журнал пуст"}${me.role==="admin"?`<p><button class="del" data-rs="${esc(x.aid)}">Сбросить попытку</button></p>`:""}</td></tr>`});
+  app.innerHTML=h+`</tbody></table></div>${rows.length?"":`<p class="mut">Пока нет результатов.</p>`}</div>`;
+  app.querySelectorAll("tr.row").forEach(t=>t.onclick=()=>{open=open===t.dataset.k?null:t.dataset.k;resView()});
+  app.querySelectorAll("[data-rs]").forEach(b=>b.onclick=async()=>{if(!confirm("Сбросить попытку? Ученик сможет пройти тест заново."))return;await api({a:"reset",t:tok,aid:b.dataset.rs});open=null;loadRes()});
+  $("#rf").onclick=loadRes;
+  $("#csv").onclick=()=>{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+    let o="\ufeffИмя;Группа;Предмет;Балл (итог);Балл (до штрафа);Выходы;Вне окна (с);Статус\n";
+    rows.forEach(x=>{o+=[x.name,x.group,x.subject,x.fin,x.raw,x.exits||0,x.awaySec||0,ST_[x.status]||""].map(q).join(";")+"\n"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([o],{type:"text/csv;charset=utf-8"}));a.download="results.csv";a.click()};
+}
+
+// ===== админ: предметы, группы, сотрудники =====
+async function cfgLoad(){
+  const r=await api({a:"getcfg",t:tok});
+  if(!r.ok){app.innerHTML=`<div class="card warn">${esc(r.err)}</div>`;return}
+  CF=r.cfg;SF=r.staff;CF.groups=CF.groups||[];CF.subjects=CF.subjects||[];tab==="cfg"?cfgView():stfView();
+}
+const ser=qs=>qs.map(x=>x.q+"\n"+x.o.map((s,i)=>(i===x.a?"*":"")+s).join("\n")).join("\n\n");
+function parse(t){return t.split(/\n\s*\n/).map(b=>b.split("\n").map(s=>s.trim()).filter(Boolean)).filter(l=>l.length>=3).map(l=>{const o=l.slice(1);return{q:l[0],o:o.map(s=>s.replace(/^\*/,"")),a:o.findIndex(s=>s[0]==="*")}})}
+function collect(){
+  const c={maxExits:+$("#mx").value||3,penalty:Math.min(100,Math.max(0,+$("#pn").value||0)),subjects:[],groups:[]};
+  app.querySelectorAll(".sub").forEach(d=>c.subjects.push({id:d.dataset.id,name:d.querySelector(".sn").value.trim()||"Предмет",minutes:+d.querySelector(".sm").value||20,txt:d.querySelector("textarea").value}));
+  app.querySelectorAll(".gbox").forEach(d=>c.groups.push({name:d.querySelector(".gn").value.trim(),subs:[...d.querySelectorAll("input:checked")].map(i=>i.value)}));
+  return c;
+}
+function cfgView(draft){
+  const c=draft||{maxExits:CF.maxExits,penalty:CF.penalty,groups:CF.groups.map(x=>({name:x.name,subs:x.subs||[]})),subjects:CF.subjects.map(s=>({id:s.id,name:s.name,minutes:s.minutes,txt:ser(s.qs)}))};
+  let h=`<div class="card"><h1>Предметы и группы</h1><div class="g2"><div><label>Штраф к оценке за выходы из окна, %</label><input type="number" id="pn" value="${c.penalty}"></div><div><label>Лимит выходов</label><input type="number" id="mx" value="${c.maxExits}"></div></div><h2 style="margin-top:18px">Предметы и вопросы</h2><p class="mut">Первая строка — вопрос, ниже варианты ответа по одному в строке. Перед верным ответом поставьте *. Между вопросами пустая строка.</p>`;
+  c.subjects.forEach(s=>{h+=`<div class="sub" data-id="${esc(s.id)}"><div class="g2"><div><label>Название предмета</label><input type="text" class="sn" value="${esc(s.name)}"></div><div><label>Минут</label><input type="number" class="sm" value="${s.minutes}"></div></div><label>Вопросы</label><textarea>${esc(s.txt)}</textarea><button class="del" data-d="${esc(s.id)}">Удалить предмет</button></div>`});
+  h+=`<button class="sec" id="ad">+ Добавить предмет</button><h2 style="margin-top:18px">Группы и предметы</h2><p class="mut">Отметьте, какие предметы сдаёт группа (не более 3). Ученик попадает в группу по названию, которое вводит при входе.</p>`;
+  c.groups.forEach((x,i)=>{h+=`<div class="gbox"><label>Название группы</label><input type="text" class="gn" value="${esc(x.name)}"><p>${c.subjects.map(s=>`<label class="chk"><input type="checkbox" value="${esc(s.id)}"${(x.subs||[]).includes(s.id)?" checked":""}>${esc(s.name)}</label>`).join("")}</p><button class="del" data-gi="${i}">Удалить группу</button></div>`});
+  app.innerHTML=h+`<button class="sec" id="ag">+ Добавить группу</button><p><button id="sv">Сохранить</button></p></div>`;
+  app.onchange=e=>{const b=e.target.closest(".gbox");if(b&&b.querySelectorAll("input[type=checkbox]:checked").length>3){e.target.checked=false;alert("Не более 3 предметов на группу.")}};
+  $("#ad").onclick=()=>{const d=collect();d.subjects.push({id:"s"+Date.now(),name:"Новый предмет",minutes:20,txt:""});cfgView(d)};
+  $("#ag").onclick=()=>{const d=collect();d.groups.push({name:"",subs:[]});cfgView(d)};
+  app.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{if(!confirm("Удалить предмет?"))return;const d=collect();d.subjects=d.subjects.filter(s=>s.id!==b.dataset.d);cfgView(d)});
+  app.querySelectorAll("[data-gi]").forEach(b=>b.onclick=()=>{const d=collect();d.groups.splice(+b.dataset.gi,1);cfgView(d)});
+  $("#sv").onclick=async()=>{
+    const d=collect(),subjects=[];
+    for(const s of d.subjects){const qs=parse(s.txt),bad=qs.findIndex(q=>q.a<0);
+      if(bad>=0)return alert("«"+s.name+"»: в вопросе №"+(bad+1)+" не отмечен верный ответ звёздочкой *.");
+      subjects.push({id:s.id,name:s.name,minutes:s.minutes,qs})}
+    const n={maxExits:d.maxExits,penalty:d.penalty,subjects,groups:d.groups.filter(x=>x.name).map(x=>({name:x.name,subs:x.subs.filter(i=>subjects.some(s=>s.id===i)).slice(0,3)}))};
+    const r=await api({a:"setcfg",t:tok,cfg:n});
+    if(r.ok){CF=n;alert("Сохранено.")}else alert(r.err||"Не удалось сохранить.");
+  };
+}
+function stfView(draft){
+  const L=draft||SF.map(x=>({...x}));
+  let h=`<div class="card"><h1>Сотрудники</h1><p class="mut">Добавьте почту куратора или руководителя. Вход происходит по коду, который приходит на эту почту. Куратору отметьте группы, результаты которых он видит. Руководитель видит все группы.</p>`;
+  L.forEach((x,i)=>{h+=`<div class="gbox"><div class="g2"><div><label>Почта</label><input type="text" class="em" value="${esc(x.email)}"></div><div><label>Роль</label><select class="rl"><option value="curator"${x.role==="curator"?" selected":""}>Куратор</option><option value="director"${x.role==="director"?" selected":""}>Руководитель</option></select></div></div><p>${CF.groups.map(g=>`<label class="chk"><input type="checkbox" value="${esc(g.name)}"${(x.groups||[]).includes(g.name)?" checked":""}>${esc(g.name)}</label>`).join("")||'<span class="mut">Сначала добавьте группы.</span>'}</p><button class="del" data-i="${i}">Удалить</button></div>`});
+  app.innerHTML=h+`<button class="sec" id="an">+ Добавить сотрудника</button><p><button id="ss">Сохранить</button></p></div>`;
+  const get=()=>[...app.querySelectorAll(".gbox")].map(d=>({email:d.querySelector(".em").value.trim().toLowerCase(),role:d.querySelector(".rl").value,groups:[...d.querySelectorAll("input:checked")].map(i=>i.value)}));
+  app.onchange=null;
+  $("#an").onclick=()=>{const l=get();l.push({email:"",role:"curator",groups:[]});stfView(l)};
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const l=get();l.splice(+b.dataset.i,1);stfView(l)});
+  $("#ss").onclick=async()=>{const l=get().filter(x=>x.email);if(l.some(x=>!/^\S+@\S+\.\S+$/.test(x.email)))return alert("Проверьте адреса почты.");
+    const r=await api({a:"setstaff",t:tok,staff:l});if(r.ok){SF=l;alert("Сохранено.")}else alert(r.err||"Не удалось сохранить.")};
+}
+</script>
+</body>
+</html>
